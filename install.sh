@@ -1,5 +1,5 @@
 #!/bin/sh
-# Kinesis Dynamo Bootstrap Script: v0.5.16
+# Kinesis Dynamo Bootstrap Script: v0.5.17
 set -e # Exit on error
 
 echo "--- Kinesis Dynamo Setup started at $(date) ---"
@@ -62,6 +62,21 @@ INSTALL_SENTINEL=${INSTALL_SENTINEL:-""}
 SENTINEL_IMAGE=${SENTINEL_IMAGE:-"kinesisorg/kinesis-sentinel"}
 SENTINEL_CONTAINER="kinesis-sentinel"
 
+# ALLOW_UNCONFINED=true lets dynamo run containers with the "unconfined"
+# security options (seccomp, AppArmor and /proc/sys left open), which hand
+# the container the host. Only for the nodes that run the image builder.
+# Written to plugins.docker.allow_unconfined in config.json, so re-runs and
+# self-upgrades keep it; ALLOW_UNCONFINED=false removes it, and unset keeps
+# what the node has.
+ALLOW_UNCONFINED=${ALLOW_UNCONFINED:-""}
+case "$ALLOW_UNCONFINED" in
+    true | false | "") ;;
+    *)
+        echo "[!] ALLOW_UNCONFINED must be true or false, got '$ALLOW_UNCONFINED'"
+        exit 1
+        ;;
+esac
+
 # --- 2. Environment Detection ---
 IS_WSL=false
 if grep -q microsoft-standard-WSL2 /proc/version 2>/dev/null; then
@@ -90,6 +105,7 @@ echo "INSTALL_SENTINEL=${INSTALL_SENTINEL:-<token>}"
 echo "GRPC_BIND=${GRPC_BIND:-<keep>}"
 echo "OOBE=$OOBE"
 echo "ONLINE=$ONLINE"
+echo "ALLOW_UNCONFINED=${ALLOW_UNCONFINED:-<keep>}"
 
 # Rewrites config.json through jq; the arguments are jq's, without the file.
 # config.json stays 0600 and owned by the service user, as `noded --init`
@@ -636,6 +652,17 @@ if [ -f "$CONFIG_PATH" ]; then
 fi
 
 fi # ENABLE_DYNAMO: end of the container-runtime setup
+
+# Outside the ENABLE_DYNAMO block, so a dynamoless run applies it too and a
+# node that later starts dynamo has what was asked. ALLOW_UNCONFINED was
+# checked at the top; unset keeps what config.json has.
+if [ -f "$CONFIG_PATH" ] && [ "$ALLOW_UNCONFINED" = "true" ]; then
+    echo "[*] Allowing unconfined containers on this node"
+    patch_config '.plugins.docker.allow_unconfined = true'
+elif [ -f "$CONFIG_PATH" ] && [ "$ALLOW_UNCONFINED" = "false" ]; then
+    echo "[*] Not allowing unconfined containers on this node"
+    patch_config 'del(.plugins.docker.allow_unconfined)'
+fi
 
 # What runs containers below -- the sentinel, dynamo -- is not started
 # without Docker.
