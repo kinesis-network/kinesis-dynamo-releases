@@ -1,5 +1,5 @@
 #!/bin/sh
-# Kinesis Dynamo Bootstrap Script: v0.5.17
+# Kinesis Dynamo Bootstrap Script: v0.5.18
 set -e # Exit on error
 
 echo "--- Kinesis Dynamo Setup started at $(date) ---"
@@ -13,9 +13,10 @@ SERVICE_USER=${SERVICE_USER:-"$USER"}
 CONFIG_PATH="$INSTALL_ROOT/config.json"
 # When true, `noded --init` is run with --test to generate test-specific config.
 FOR_TEST=${FOR_TEST:-false}
-# When true, noded and Stator skip verifying the managers' TLS certificates
-# (--insecure, like curl's). Only for test setups whose managers have no
-# trusted certificate, e.g. locally hosted managers. Not persisted: a re-run
+# When true (--insecure, like curl's), noded and Stator skip verifying the
+# managers' TLS certificates, and dynamo-admin takes an unsigned grant
+# (adminc -id) in place of node-manager's. Only for test setups whose
+# managers have no trusted certificate, e.g. locally hosted managers. Not persisted: a re-run
 # without it, a self-upgrade included, verifies again.
 INSECURE=${INSECURE:-false}
 # The address noded's gRPC server binds (config.json grpc_bind), e.g.
@@ -214,7 +215,7 @@ FIREWALL_MARKER="${INSTALL_ROOT}/firewall.enabled"
 INSECURE_ARG=""
 if [ "$INSECURE" = "true" ]; then
     INSECURE_ARG="--insecure"
-    echo "[WARN] INSECURE=true: TLS certificates of the managers are not verified"
+    echo "[WARN] INSECURE=true: TLS certificates of the managers are not verified, and dynamo-admin takes unsigned grants"
 fi
 OOBE_ARG=""
 [ "$OOBE" = "true" ] && OOBE_ARG="--oobe"
@@ -676,6 +677,7 @@ echo "[*] Configuring systemd services..."
 if [ "$INSECURE" = "true" ]; then
     sudo sed -i "s|noded -config=|noded --insecure -config=|" "$INSTALL_ROOT/dynamo.service"
     sudo sed -i "s|stator -config=|stator --insecure -config=|" "$INSTALL_ROOT/$STATOR_SERVICE"
+    sudo sed -i "s|nodea -config=|nodea --insecure -config=|" "$INSTALL_ROOT/dynamo-admin.service"
 fi
 for svc in $DYNAMO_SERVICES; do
     sudo sed -i "s|User=ubuntu|User=$SERVICE_USER|g" "$INSTALL_ROOT/$svc"
