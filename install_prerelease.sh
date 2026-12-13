@@ -1,5 +1,5 @@
 #!/bin/sh
-# Kinesis Dynamo Bootstrap Script: v0.6.2-beta1
+# Kinesis Dynamo Bootstrap Script: v0.6.2-beta2
 set -e # Exit on error
 
 echo "--- Kinesis Dynamo Setup started at $(date) ---"
@@ -19,6 +19,15 @@ FOR_TEST=${FOR_TEST:-false}
 # managers have no trusted certificate, e.g. locally hosted managers. Not persisted: a re-run
 # without it, a self-upgrade included, verifies again.
 INSECURE=${INSECURE:-false}
+# The universe the node joins (`noded --init --universe`), e.g. production.
+# Init fetches its roots first, so that it takes a manager serving its
+# universe certificate. Empty: the universe the node recorded, else
+# production with the default managers.
+UNIVERSE=${UNIVERSE:-""}
+# Where the universe roots are published (`noded --init
+# --universe-roots-url`), https with {universe} in place of the name.
+# Empty keeps the node's value; the default is universe.kinesis.network.
+UNIVERSE_ROOTS_URL=${UNIVERSE_ROOTS_URL:-""}
 # The address noded's gRPC server binds (config.json grpc_bind), e.g.
 # tcp://0.0.0.0:50002 for a WSL2 distro that Spark reaches from Windows.
 # Passed to `noded --init`; empty keeps the node's current value, and a node
@@ -94,6 +103,8 @@ esac
 
 echo "PROVISION_TOKEN=$PROVISION_TOKEN"
 echo "RELEASE_VERSION=$RELEASE_VERSION"
+echo "UNIVERSE=$UNIVERSE"
+echo "UNIVERSE_ROOTS_URL=$UNIVERSE_ROOTS_URL"
 echo "INSTALL_ROOT=$INSTALL_ROOT"
 echo "SERVICE_USER=$SERVICE_USER"
 echo "CONFIG_PATH=$CONFIG_PATH"
@@ -221,7 +232,10 @@ OOBE_ARG=""
 [ "$OOBE" = "true" ] && OOBE_ARG="--oobe"
 ONLINE_ARG=""
 [ "$ONLINE" = "true" ] && ONLINE_ARG="--online"
-sudo -u "$SERVICE_USER" "${INSTALL_ROOT}/noded" --init="${PROVISION_TOKEN}" --root="${INSTALL_ROOT}" --enable-dynamo="${ENABLE_DYNAMO}" --grpc-bind="${GRPC_BIND}" --install-sentinel="${INSTALL_SENTINEL}" $TEST_ARG $INSECURE_ARG $OOBE_ARG $ONLINE_ARG
+# Only when set: a release older than the flag refuses it.
+ROOTS_URL_ARG=""
+[ -n "$UNIVERSE_ROOTS_URL" ] && ROOTS_URL_ARG="--universe-roots-url=$UNIVERSE_ROOTS_URL"
+sudo -u "$SERVICE_USER" "${INSTALL_ROOT}/noded" --init="${PROVISION_TOKEN}" --universe="${UNIVERSE}" --root="${INSTALL_ROOT}" --enable-dynamo="${ENABLE_DYNAMO}" --grpc-bind="${GRPC_BIND}" --install-sentinel="${INSTALL_SENTINEL}" $TEST_ARG $INSECURE_ARG $OOBE_ARG $ONLINE_ARG $ROOTS_URL_ARG
 
 # The posture init recorded -- from ENABLE_DYNAMO, the marker a previous run
 # left, or the redeemed token's initial_state -- decides whether the container
