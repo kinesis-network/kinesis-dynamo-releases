@@ -1,5 +1,5 @@
 #!/bin/sh
-# Kinesis Dynamo Bootstrap Script: v0.6.2-beta2
+# Kinesis Dynamo Bootstrap Script: v0.6.2-beta3
 set -e # Exit on error
 
 echo "--- Kinesis Dynamo Setup started at $(date) ---"
@@ -19,14 +19,15 @@ FOR_TEST=${FOR_TEST:-false}
 # managers have no trusted certificate, e.g. locally hosted managers. Not persisted: a re-run
 # without it, a self-upgrade included, verifies again.
 INSECURE=${INSECURE:-false}
-# The universe the node joins (`noded --init --universe`), e.g. production.
-# Init fetches its roots first, so that it takes a manager serving its
-# universe certificate. Empty: the universe the node recorded, else
-# production with the default managers.
+# The universe the node must join (`noded --init --universe`), e.g.
+# production. Empty: the universe the node recorded (without a token), else
+# the one manager-manager names, which init asks over WebPKI before it
+# fetches that universe's roots: the token's manager-manager decides.
 UNIVERSE=${UNIVERSE:-""}
 # Where the universe roots are published (`noded --init
 # --universe-roots-url`), https with {universe} in place of the name.
 # Empty keeps the node's value; the default is universe.kinesis.network.
+# Kinesis Private sets it, and no UNIVERSE: manager-manager names that.
 UNIVERSE_ROOTS_URL=${UNIVERSE_ROOTS_URL:-""}
 # The address noded's gRPC server binds (config.json grpc_bind), e.g.
 # tcp://0.0.0.0:50002 for a WSL2 distro that Spark reaches from Windows.
