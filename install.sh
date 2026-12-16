@@ -1,5 +1,5 @@
 #!/bin/sh
-# Kinesis Dynamo Bootstrap Script: v0.6.3
+# Kinesis Dynamo Bootstrap Script: v0.6.4
 set -e # Exit on error
 
 echo "--- Kinesis Dynamo Setup started at $(date) ---"
